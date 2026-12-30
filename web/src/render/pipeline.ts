@@ -2,7 +2,7 @@
  * WebGL2 film pipeline. One Job holds everything derived from a recipe for a given frame size; `run` renders either
  * the whole frame or a tile of it. Tiles read frame-wide statistics and wide blurs from a reduced global pass.
  */
-import { type V3, IDENTITY, map3, mulM, nanExtent, transpose, type M3 } from '../engine/math';
+import { type V3, IDENTITY, invert, map3, mulM, nanExtent, transpose, type M3 } from '../engine/math';
 import { type Profile, colorSpace } from '../engine/data';
 import { cam16Context, cam16Scale, cctfId, gamutWhite, outputCMax, rgbToRGB, xyzToRGB } from '../engine/color';
 import type { DiffusionFilter, OutputSpace, Recipe } from '../engine/params';
@@ -13,6 +13,7 @@ import { EXP_FIT, resolveDiffusion } from '../engine/diffusion';
 import { BINOMIAL_RESIDUAL, DIR_GAMMA, grainPlan } from '../engine/grain';
 import { meterEV } from '../engine/exposure';
 import { whiteBalance } from '../engine/whitebalance';
+import { spaceProfile } from '../codec/icc';
 import type { GPU, Tex } from './gl';
 
 const ONE: V3 = [1, 1, 1], ZERO: V3 = [0, 0, 0];
@@ -177,7 +178,8 @@ export class Job {
   }
   private plain(input: Tex, linear: boolean): Tex {
     const a = this.adjust(input);
-    return this.pass('finish', { uA: a }, { uM: rgbToRGB('ProPhoto RGB', this.r.output.space), uAlgo: 0, uCCTF: linear ? 0 : cctfId(this.r.output.space) }, [a]);
+    // Inverse of the import transform, so an unedited picture round-trips to the same values.
+    return this.pass('finish', { uA: a }, { uM: invert(spaceProfile(this.r.output.space).toWorking), uAlgo: 0, uCCTF: linear ? 0 : cctfId(this.r.output.space) }, [a]);
   }
   private gamut(on = true): { u: Record<string, never>; cmax: Tex | null } {
     const { space, gamut: g, knee, lightness, lightnessKnee } = this.r.output;

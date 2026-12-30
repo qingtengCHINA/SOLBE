@@ -9,13 +9,14 @@ import { type Geometry, type SourceImage, coveredRect, geometry, reduce } from '
 const TILE = 1024, SINGLE = 2048;
 export type SampleFormat = 'u8' | 'u16' | 'f32';
 export interface Rendered { width: number; height: number; data: Uint8ClampedArray | Uint16Array | Float32Array }
-export interface Histogram { bins: Uint32Array }
 
 export class Engine {
   /** Long edge of the reduced global pass used by tiled renders. */
   proxy = 1536;
   gpu: GPU;
   private pipe: Pipeline;
+  /** Thumbnails switch stocks constantly, so they get their own table cache. */
+  private thumbs: Pipeline;
   private profiles = new Map<string, Profile>();
   private source: SourceImage | null = null;
   private reduced = new Map<number, { src: SourceImage; tex: Tex; trc: null }>();
@@ -26,6 +27,7 @@ export class Engine {
   constructor(private base: string) {
     this.gpu = new GPU(new OffscreenCanvas(16, 16));
     this.pipe = new Pipeline(this.gpu);
+    this.thumbs = new Pipeline(this.gpu);
   }
   get wideGamut() { return this.gpu.wideGamut; }
   private url = (p: string) => new URL(`engine/${p}`, this.base).href;
@@ -85,8 +87,8 @@ export class Engine {
     if (!whole) this.gpu.free(tex);
     return out;
   }
-  private async makeJob(r: Recipe, w: number, h: number) {
-    return this.pipe.job(r, await this.profile(r.film), await this.profile(r.print), w, h);
+  private async makeJob(r: Recipe, w: number, h: number, pipe = this.pipe) {
+    return pipe.job(r, await this.profile(r.film), await this.profile(r.print), w, h);
   }
   frameSize(r: Recipe) { const s = this.need(), g = geometry(s.width, s.height, s.orientation, r.frame); return { width: g.width, height: g.height }; }
 
@@ -97,12 +99,12 @@ export class Engine {
     return c.transferToImageBitmap();
   }
   /** Whole-frame preview at a reduced size. */
-  async preview(r: Recipe, longEdge: number): Promise<{ bitmap: ImageBitmap; bins: Uint32Array }> {
+  async preview(r: Recipe, longEdge: number, thumb = false): Promise<{ bitmap: ImageBitmap; bins: Uint32Array }> {
     const { src, tex } = this.scaled(longEdge), g = geometry(src.width, src.height, src.orientation, r.frame);
-    const job = await this.makeJob(r, g.width, g.height);
+    const job = await this.makeJob(r, g.width, g.height, thumb ? this.thumbs : this.pipe);
     const input = this.ingest(src, g, { x: 0, y: 0, w: g.width, h: g.height }, src === this.source ? undefined : tex);
     const out = job.render(input);
-    const bins = this.histogram(out), bitmap = this.present(out, r.output.space);
+    const bins = thumb ? new Uint32Array(0) : this.histogram(out), bitmap = this.present(out, r.output.space);
     this.gpu.free(input, out); job.dispose();
     return { bitmap, bins };
   }

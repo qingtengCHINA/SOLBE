@@ -5,3 +5,4 @@ test-results/
 public/engine/
 public/licenses/
 public/icon.png
+tests/browser/samples/
