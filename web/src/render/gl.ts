@@ -128,8 +128,11 @@ export class GPU {
     return { t, w, h, pooled: false };
   }
 
-  /** Runs one pass into a new target of the given size, or into the canvas when `size` is null. */
-  run(name: ProgramName, size: { w: number; h: number } | null, textures: Record<string, Tex | null | undefined>, uniforms: Record<string, Value> = {}): Tex {
+  /**
+   * Runs one pass into a new target of the given size, or into the canvas when `size` is null.
+   * Heavy passes are drawn in `strips`, one after another: a single draw that runs for seconds makes browsers and drivers reset the GPU.
+   */
+  run(name: ProgramName, size: { w: number; h: number } | null, textures: Record<string, Tex | null | undefined>, uniforms: Record<string, Value> = {}, strips = 1): Tex {
     const gl = this.gl, prog = this.program(name), out = size ? this.target(size.w, size.h) : null;
     gl.useProgram(prog.p);
     for (const [key, s] of prog.samplers) {
@@ -155,7 +158,12 @@ export class GPU {
     gl.bindFramebuffer(gl.FRAMEBUFFER, out ? this.fbo : null);
     if (out) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out.t, 0);
     gl.viewport(0, 0, out?.w ?? this.canvas.width, out?.h ?? this.canvas.height);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (out && strips > 1) {
+      const step = Math.max(1, Math.ceil(out.h / strips));
+      gl.enable(gl.SCISSOR_TEST);
+      for (let y = 0; y < out.h; y += step) { gl.scissor(0, y, out.w, step); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.finish(); }
+      gl.disable(gl.SCISSOR_TEST);
+    } else gl.drawArrays(gl.TRIANGLES, 0, 3);
     return out ?? { t: null as unknown as WebGLTexture, w: this.canvas.width, h: this.canvas.height, pooled: false };
   }
 

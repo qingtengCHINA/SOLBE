@@ -21,6 +21,9 @@ const bracket = (axis: number[], v: number): [number, number, number] => {
   return [i, i + 1, (v - axis[i]) / (axis[i + 1] - axis[i])];
 };
 
+/** Defocus to look up in the traced data. Below the smallest traced value the spot keeps its shape and only shrinks. */
+const traced = (axis: number[], mm: number) => { const least = Math.min(...axis.map(Math.abs)); return Math.min(axis.at(-1)!, Math.max(axis[0], mm < 0 ? Math.min(mm, -least) : Math.max(mm, least))); };
+
 /** Disparity the lens focuses on: the chosen point, or a guess at the main subject. */
 export function focusDisparity(d: DepthMap, l: LensSettings): number {
   const { width: w, height: h, disparity: v } = d;
@@ -78,16 +81,16 @@ export class LensBlur {
 
     const [f0, f1, ft] = bracket(lens.fNumbers, N);
     const extent = (c: number) => { // largest spot half-width in px for a CoC in px
-      const mm = c / pxPerMM, ax = lens.defocusMM, q = Math.min(ax.at(-1)!, Math.max(ax[0], mm)), [a, b, t] = bracket(ax, q);
+      const mm = c / pxPerMM, ax = lens.defocusMM, q = traced(ax, mm), [a, b, t] = bracket(ax, q);
       const e = Math.max(...lens.fields.map((_, h) => lerp(lerp(lens.extentMM[f0][a][h], lens.extentMM[f1][a][h], ft), lerp(lens.extentMM[f0][b][h], lens.extentMM[f1][b][h], ft), t)));
-      return Math.max((e / Math.max(Math.abs(q), 1e-6)) * Math.abs(c), 0.5);
+      return Math.max((e / Math.abs(q)) * Math.abs(c), 0.5);
     };
     const whole = this.range(m, frame, { x: 0, y: 0, w: frame.width, h: frame.height }, kx, ky), cocOf = (d: number) => Math.sign(focus - d) * Math.min(Math.abs(focus - d) * gain, max);
     const reachPx = Math.ceil(Math.max(extent(cocOf(whole[0])), extent(cocOf(whole[1]))) * 1.05) + 34;
     const GRID = 64, x0 = Math.max(0, Math.floor((outer.x - reachPx) / GRID) * GRID), y0 = Math.max(0, Math.floor((outer.y - reachPx) / GRID) * GRID);
     const reg: Region = { x: x0, y: y0, w: Math.min(frame.width, outer.x + outer.w + reachPx + GRID) - x0, h: Math.min(frame.height, outer.y + outer.h + reachPx + GRID) - y0 };
     const near = this.range(m, frame, reg, kx, ky), lo = cocOf(near[1]), hi = cocOf(near[0]);
-    const layers = makeLayers(Math.max(-lo, hi, FIRST_PX * 2), lo, hi, extent, width * height > 6e6 ? 4.5 : 3.2);
+    const layers = makeLayers(Math.max(-lo, hi, FIRST_PX * 2), lo, hi, extent, 3.2);
 
     let picture = pull(reg);
     if (l.lights > 0 && layers.some((x) => x.radius > 3)) {
@@ -113,7 +116,7 @@ export class LensBlur {
       while (2 ** (cells.length - 1) < y.reach) { const t = cells.at(-1)!; cells.push(gpu.run('half', { w: (t.w + 1) >> 1, h: (t.h + 1) >> 1 }, { uA: t })); }
       const spread = gpu.run('lensSpread', part, { uA: a, uB: b, uAny: cells.at(-1)!, uSpot: this.spot(lens, N, y.c / pxPerMM, y.radius / s) }, {
         uReach: y.reach, uCell: 2 ** (cells.length - 1), uOrg: [ox, oy], uUnit: s, uCentre: [centre[0] - reg.x, centre[1] - reg.y], uThisC: Math.abs(y.c), uRadius: y.radius / s, uField: field,
-      });
+      }, Math.ceil((part.w * part.h * y.reach ** 2 * 3.2) / 1.5e8));
       gpu.free(b, ...cells);
       over(spread, { uStep: s, uOrg: [dx - ox * s, dy - oy * s] });
       gpu.free(spread);
@@ -150,7 +153,7 @@ export class LensBlur {
   private spot(lens: LensData, N: number, mm: number, radius: number): Tex {
     const n = Math.min(lens.kernel, Math.max(6, 2 * Math.ceil(radius * 1.25))), key = `${lens.id}|${N.toFixed(3)}|${mm.toFixed(4)}|${n}`, hit = this.spots.get(key);
     if (hit) { this.spots.delete(key); this.spots.set(key, hit); return hit; }
-    const K = lens.kernel, F = lens.fields.length, D = lens.defocusMM.length, Z = 7, [f0, f1, ft] = bracket(lens.fNumbers, N), [d0, d1, dt] = bracket(lens.defocusMM, mm), out = new Float32Array(n * n * Z * 4);
+    const K = lens.kernel, F = lens.fields.length, D = lens.defocusMM.length, Z = 7, [f0, f1, ft] = bracket(lens.fNumbers, N), [d0, d1, dt] = bracket(lens.defocusMM, traced(lens.defocusMM, mm)), out = new Float32Array(n * n * Z * 4);
     const parts: [number, number, number][] = [[f0, d0, (1 - ft) * (1 - dt)], [f1, d0, ft * (1 - dt)], [f0, d1, (1 - ft) * dt], [f1, d1, ft * dt]];
     for (let z = 0; z < Z; z++) {
       const [h0, h1, ht] = bracket(lens.fields, z / (Z - 1)), at = z * n * n * 4, sum = [0, 0, 0];

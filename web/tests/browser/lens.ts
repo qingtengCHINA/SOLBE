@@ -34,9 +34,22 @@ async function main() {
     check('light energy', sum / 999.9, 0.93, 1.07);
     check('disc size / formula', Math.sqrt(r2 / sum) / (c / Math.SQRT2), 0.9, 1.15);
     check('flat area error', flat, 0, 1e-4);
+    // Slightly out of focus: the spot has to shrink with the defocus.
+    const slight = recipe(); slight.lens.amount = 0.5;
+    const n = (await render(slight)).data;
+    let e = 0, q = 0;
+    for (let y = 180; y < 220; y++) for (let x = 280; x < 320; x++) { const v = n[(y * W + x) * 3 + 1] - 0.1; e += v; q += v * ((x - 300) ** 2 + (y - 200) ** 2); }
+    check('small disc size / formula', Math.sqrt(q / e) / (c / 4 / Math.SQRT2), 0.8, 1.35);
     const sharp = recipe(); sharp.lens.focusX = 0.5; sharp.lens.focusY = 0.5;
     const s = await render(sharp);
     check('focused light untouched', s.data[(200 * W + 300) * 3], 999.9, 1000.1);
+  } else if (part === 'large') {
+    const W = 3000, H = 2000;
+    E.setSource(picture(W, H, (x, y) => [((x >> 6) + (y >> 6)) & 1 ? 0.4 : 0.1, 0.2, x / W]));
+    depth(518, 350, (u, v) => (Math.hypot(u - 0.5, v - 0.5) < 0.2 ? 0.6 : u));
+    const r = recipe(); r.lens.focusX = 0.5; r.lens.focusY = 0.5; r.lens.lights = 0.5; r.lens.vignette = 0.5;
+    const t0 = performance.now();
+    await E.render(r, { format: 'u8', onProgress: (p) => console.warn(`${Math.round(p * 100)}% ${Math.round(performance.now() - t0)} ms`) });
   } else {
     const W = 1200, H = 800, scene: Pixel = (x, y) => {
       const u = x / W, v = y / H, chk = ((x >> 5) + (y >> 5)) & 1;
