@@ -1,6 +1,8 @@
-// End-to-end check of the built site: node tests/browser/ui.mjs [edit|export|lens|mobile]   (default: all, in parallel)
+// End-to-end check of the built site: node tests/browser/ui.mjs [edit|export|import|lens|mobile]   (default: all, in parallel)
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { serve } from './serve.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -34,7 +36,7 @@ const parts = {
     await page.click('.foot a[href="#/open-source"]');
     await page.waitForSelector('h1:has-text("开源说明")');
     assert.equal(await page.getAttribute('.legal .foot__who a', 'href'), 'https://www.qingtengstudio.com');
-    for (const u of new Set(await page.$$eval('.legal a[href^="./licenses"]', (a) => a.map((x) => x.href)))) assert.ok((await page.request.get(u)).ok(), u);
+    for (const u of new Set(await page.$$eval('.legal a[href^="./"]', (a) => a.map((x) => x.href)))) assert.ok((await page.request.get(u)).ok(), u);
     assert.deepEqual(problems, []);
   },
   async export() {
@@ -63,6 +65,17 @@ const parts = {
     assert.notEqual(await mean(), auto, 'tapping moves the focus');
     await page.click('button:has-text("自动对焦")'); await settle();
     assert.equal(await mean(), auto, 'auto focus restores it');
+    assert.deepEqual(problems, []);
+  },
+  /** Every sample kind opens under the production security headers. The files come from tests/make_samples.py. */
+  async import() {
+    const { page, problems, settle } = await open(), dir = fileURLToPath(new URL('./samples/', import.meta.url)), files = existsSync(dir) ? readdirSync(dir).filter((f) => !f.endsWith('.json')) : [];
+    assert.ok(files.length, 'run tests/make_samples.py first');
+    for (const f of files) {
+      await page.setInputFiles('.editor input[type=file]', dir + f);
+      await page.waitForFunction((n) => document.querySelector('.top__file b')?.textContent === n || document.querySelector('.toast[data-bad=true]'), f);
+      assert.equal(await page.locator('.toast[data-bad=true]').count(), 0, f); await settle();
+    }
     assert.deepEqual(problems, []);
   },
   async mobile() {

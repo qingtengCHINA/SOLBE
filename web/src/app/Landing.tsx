@@ -3,7 +3,7 @@ import { ACCEPT } from '../codec/formats';
 import { type L, useT } from '../i18n';
 import { Icon } from '../ui/Icon';
 import DynamicDropZone from '../ui/pin/DynamicDropZone';
-import { ERRORS, openPhoto } from './controller';
+import { ERRORS, explain, openPhoto } from './controller';
 import { Footer } from './Legal';
 import { samplePhoto } from './sample';
 import { useApp } from './store';
@@ -32,7 +32,7 @@ export function Landing() {
                 <DynamicDropZone theme="dark" busy={busy} onDrop={(f) => void openPhoto(f[0])} onOpen={() => input.current?.click()}
                   labels={{ idle: t(['拖入照片，或点击选择', 'Drop a photo, or click to choose']), release: t(['松开即可打开', 'Release to open']), busy: opening ? t(['正在解码照片', 'Decoding photo']) : t(['正在准备引擎', 'Preparing engine']), aria: t(['选择要处理的照片', 'Choose a photo']) }} />
                 <input ref={input} type="file" accept={ACCEPT} hidden data-testid="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) void openPhoto(f); e.target.value = ''; }} />
-                <button type="button" className="tb" disabled={busy} onClick={() => void samplePhoto().then(openPhoto)}>{t(['没有照片？用测试画面试试', 'No photo? Try the test scene'])}<Icon name="arrow" size={14} /></button>
+                <button type="button" className="tb" disabled={busy} onClick={() => void samplePhoto().then(openPhoto).catch((e) => useApp.getState().say(explain(e), true))}>{t(['没有照片？用示例照片试试', 'No photo? Try the sample'])}<Icon name="arrow" size={14} /></button>
               </div>}
         </section>
         <section className="facts">{FACTS.map(([a, b]) => <div key={a[1]}><h2>{t(a)}</h2><p>{t(b)}</p></div>)}</section>

@@ -34,6 +34,7 @@ SOLBE's `convert_lama_fp16.py` converts the package to FP16 with 63 tensors reta
 - Interface: modified components from [Pin UI](https://github.com/shadcn-labs/Pin-UI) by Rachit Thakur (MIT, commit `c924ba4`), [Lucide](https://lucide.dev) icon paths (ISC), React, Zustand and Motion (MIT). The Pin UI name, logo and demo media are not used.
 - Codecs: [jSquash](https://github.com/jamsinclair/jSquash) (Apache 2.0, with codecs under their own BSD-style licenses), [libheif-js](https://github.com/catdad-experiments/libheif-js) (LGPL-3.0), [libraw-wasm](https://github.com/ybouane/LibRaw-Wasm) (ISC, containing LibRaw under LGPL-2.1), UTIF2 (MIT) and pako (MIT and Zlib).
 - Lens blur: [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache 2.0; [ONNX q4f16 export](https://huggingface.co/onnx-community/depth-anything-v2-small), unmodified, SHA-256 `eca72971aea64216d767c70c534160de53b5435b588d362bac6dbd5a73f9bf1e`, obtained through the npm package img-auto-parallax) and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). The spot data in `web/lenses` is traced from the prescriptions listed under Lens generation.
+- Sample photo: `web/public/sample/tent-at-dusk.jpg`, burst 4742_20150918_190040_826 of the [HDR+ Burst Photography Dataset](https://hdrplusdata.org/dataset.html) by Hasinoff et al., [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), unmodified.
 
 LaMa and Depth Pro 2 are not part of the web version.
 

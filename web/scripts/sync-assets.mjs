@@ -71,7 +71,8 @@ obtained through the npm package img-auto-parallax. Only the Small model is unde
 put('libheif.txt', pkg('libheif-js'), read(repo, 'LICENSE'));
 {
   const p = JSON.parse(read(web, 'node_modules/libraw-wasm/package.json'));
-  put('libraw.txt', `libraw-wasm ${p.version}: ${p.license} licence as declared in its package.json (the package ships no licence file).\nIt contains a WebAssembly build of LibRaw (https://www.libraw.org) by LibRaw LLC, which is dual licensed\nLGPL-2.1 / CDDL-1.0 and used here under LGPL-2.1, reproduced below.`, read(web, 'licenses/LGPL-2.1.txt'));
+  put('libraw.txt', `libraw-wasm ${p.version}: ${p.license} licence as declared in its package.json (the package ships no licence file).\nIt contains a WebAssembly build of LibRaw (https://www.libraw.org) by LibRaw LLC, which is dual licensed\nLGPL-2.1 / CDDL-1.0 and used here under LGPL-2.1, reproduced below.
+Change: two dynamically generated functions in the JavaScript glue are replaced at build time (scripts/libraw-csp.ts).`, read(web, 'licenses/LGPL-2.1.txt'));
 }
 writeFileSync(join(out, 'NOTICE.txt'), `Film engine data for SOLBE Web
 

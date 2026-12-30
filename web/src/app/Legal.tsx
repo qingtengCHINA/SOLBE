@@ -11,12 +11,13 @@ export const isPage = (s: string): s is Page => Object.hasOwn(PAGES, s);
 
 const A = ({ href, children }: { href: string; children: ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
 
-const CREDITS: [name: string, href: string, use: L, licence: string, file: string][] = [
+const CREDITS: [name: string, href: string, use: L, licence: string, file: string, dir?: string][] = [
   ['SOLBE (iOS)', 'https://github.com/shibten/SOLBE', ['网页版所移植的原始应用，作者 shibten', 'The original app this web version is ported from, by shibten'], 'GPL-3.0', 'GPL-3.0.txt'],
   ['spektrafilm 0.3.3', 'https://github.com/andreavolpato/spektrafilm', ['胶片引擎的算法来源，作者 Andrea Volpato', 'Source of the film engine, by Andrea Volpato'], 'GPL-3.0', 'GPL-3.0.txt'],
   ['spektrafilm profiles', 'https://github.com/andreavolpato/spektrafilm', ['28 份胶片与相纸光谱数据，及由此计算的查找表', '28 film and paper profiles and the tables computed from them'], 'CC BY-SA 4.0', 'spektrafilm-CC-BY-SA-4.0.txt'],
   ['Colour', 'https://github.com/colour-science/colour', ['色彩科学数据', 'Colour science data'], 'BSD-3-Clause', 'third-party-notices.txt'],
   ['Hanatos 2025', 'https://github.com/hanatos', ['RGB 到光谱的重建数据与方法', 'RGB-to-spectrum reconstruction data and method'], '见说明 / see notes', 'third-party-notices.txt'],
+  ['HDR+ Burst Photography Dataset', 'https://hdrplusdata.org/dataset.html', ['首页的示例照片，作者 Hasinoff 等人，画面未作修改', 'Sample photo on the start page, by Hasinoff et al., unmodified'], 'CC BY-SA 4.0', 'README.txt', 'sample'],
   ['Oklab', 'https://bottosson.github.io/posts/oklab/', ['感知色彩空间，作者 Björn Ottosson', 'Perceptual colour space by Björn Ottosson'], 'MIT / public domain', 'third-party-notices.txt'],
   ['Pin UI', 'https://github.com/shadcn-labs/Pin-UI', ['界面组件，作者 Rachit Thakur，已作修改', 'Interface components by Rachit Thakur, modified'], 'MIT', 'pin-ui.txt'],
   ['React · Zustand · Motion', 'https://react.dev', ['界面框架、状态与动画', 'Interface framework, state and motion'], 'MIT', 'interface.txt'],
@@ -41,7 +42,7 @@ function OpenSource() {
       </ul>
       <h2>{t(['使用的开源项目', 'Open-source work used here'])}</h2>
       <div className="credits">
-        {CREDITS.map(([n, href, use, lic, file]) => <div key={n}><A href={href}>{n}</A><span>{t(use)}</span><A href={`./licenses/${file}`}>{lic}</A></div>)}
+        {CREDITS.map(([n, href, use, lic, file, dir = 'licenses']) => <div key={n}><A href={href}>{n}</A><span>{t(use)}</span><A href={`./${dir}/${file}`}>{lic}</A></div>)}
       </div>
       <h2>{t(['对数据的改动', 'Changes to the data'])}</h2>
       <p>{t(['胶片与相纸数据取自 spektrafilm 0.3.3，网页版只去掉了空白字符，并为界面生成了简化的曲线缩略图。这些数据及由其计算的查找表继续采用 CC BY-SA 4.0。', 'Film and paper profiles come from spektrafilm 0.3.3. The web version only removes whitespace and derives small curve drawings for the interface. The profiles, and tables computed from them, stay under CC BY-SA 4.0.'])}</p>

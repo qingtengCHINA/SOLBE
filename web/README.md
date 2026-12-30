@@ -63,6 +63,7 @@ node tests/browser/run.mjs 'codec?part=export'        # 导出往返，另有 fi
 
 ## 数据来源
 
+- `public/sample/` 的示例照片取自 [HDR+ Burst Photography Dataset](https://hdrplusdata.org/dataset.html)（Hasinoff 等，CC BY-SA 4.0），未作修改。
 - `lenses/` 由 `scripts/bake-lenses.py` 调用仓库的 `depth_generator/optical_sim` 生成（需要 Python、NumPy、SciPy，约 3 分钟）。
 - 深度模型与 ONNX Runtime 在构建时从 npm 包复制到 `public/models/`，并核对 SHA-256。`Cross-Origin-*` 响应头用于启用多线程；没有它们也能运行，只是较慢。
 
