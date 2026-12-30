@@ -27,6 +27,15 @@ SOLBE's `convert_lama_fp16.py` converts the package to FP16 with 63 tensors reta
 
 [Apple Depth Pro 2](https://github.com/apple-aiml-research/ml-depth-pro-2) weights and converted derivatives are restricted to non-commercial research under the [Apple Machine Learning Research Model license](https://github.com/apple-aiml-research/ml-depth-pro-2/blob/main/LICENSE_MODEL). Only conversion tools are included. Apple's source code has its own separate license.
 
+## Web version
+
+`web/` uses the packages below. Their full license texts are generated into `web/public/licenses` at build time and linked from the site's open-source page.
+
+- Interface: modified components from [Pin UI](https://github.com/shadcn-labs/Pin-UI) by Rachit Thakur (MIT, commit `c924ba4`), [Lucide](https://lucide.dev) icon paths (ISC), React, Zustand and Motion (MIT). The Pin UI name, logo and demo media are not used.
+- Codecs: [jSquash](https://github.com/jamsinclair/jSquash) (Apache 2.0, with codecs under their own BSD-style licenses), [libheif-js](https://github.com/catdad-experiments/libheif-js) (LGPL-3.0), [libraw-wasm](https://github.com/ybouane/LibRaw-Wasm) (ISC, containing LibRaw under LGPL-2.1), UTIF2 (MIT) and pako (MIT and Zlib).
+
+LaMa and Depth Pro 2 are not part of the web version.
+
 ## Colour license
 
 Copyright 2013 Colour Developers

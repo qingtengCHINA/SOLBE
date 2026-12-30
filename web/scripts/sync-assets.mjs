@@ -27,6 +27,42 @@ for (const f of readdirSync(join(src, 'profiles')).filter((f) => f.endsWith('.js
 writeFileSync(join(out, 'catalogue.json'), JSON.stringify(catalogue));
 for (const f of ['spectral_tables.json', 'hanatos2025_spectra.bin']) cpSync(join(src, f), join(out, f));
 cpSync(join(src, 'filters/neutral_print_filters.json'), join(out, 'neutral_print_filters.json'));
-mkdirSync(join(web, 'public/licenses'), { recursive: true });
+
+// Licence texts served with the site.
+const texts = join(web, 'public/licenses'), read = (...p) => readFileSync(join(...p), 'utf8').trim();
+mkdirSync(texts, { recursive: true });
+const put = (name, ...parts) => writeFileSync(join(texts, name), parts.join(`\n\n${'-'.repeat(78)}\n\n`) + '\n');
+const pkg = (name, file = 'LICENSE') => {
+  const p = JSON.parse(read(web, 'node_modules', name, 'package.json'));
+  return `${p.name} ${p.version} (${p.license})\n\n${read(web, 'node_modules', name, file)}`;
+};
+put('GPL-3.0.txt', read(repo, 'LICENSE'));
+put('Apache-2.0.txt', read(repo, 'APACHE-2.0.txt'));
+put('LGPL-2.1.txt', read(web, 'licenses/LGPL-2.1.txt'));
+put('spektrafilm-CC-BY-SA-4.0.txt', read(repo, 'SPEKTRAFILM_LICENSE.txt'));
+put('CHANGELOG.txt', read(repo, 'CHANGELOG.txt'));
+put('third-party-notices.txt', read(repo, 'THIRD_PARTY_NOTICES.md'));
+for (const f of ['pin-ui.txt', 'lucide.txt']) put(f, read(web, 'licenses', f));
+put('interface.txt', ...['react', 'react-dom', 'scheduler', 'zustand'].map((n) => pkg(n)), ...['motion', 'framer-motion', 'motion-dom', 'motion-utils'].map((n) => pkg(n, 'LICENSE.md')));
+put('codecs.txt',
+  pkg('@jsquash/jpeg'), read(web, 'node_modules/@jsquash/jpeg/codec/LICENSE.codec.md'), pkg('@jsquash/webp'), read(web, 'node_modules/@jsquash/webp/codec/LICENSE.codec.md'),
+  pkg('@jsquash/avif'), read(web, 'licenses/avif-codec.txt'), pkg('@jsquash/jxl'), read(web, 'licenses/jpeg-xl-codec.txt'), pkg('wasm-feature-detect'), pkg('utif2'), pkg('pako'));
+put('libheif.txt', pkg('libheif-js'), read(repo, 'LICENSE'));
+{
+  const p = JSON.parse(read(web, 'node_modules/libraw-wasm/package.json'));
+  put('libraw.txt', `libraw-wasm ${p.version}: ${p.license} licence as declared in its package.json (the package ships no licence file).\nIt contains a WebAssembly build of LibRaw (https://www.libraw.org) by LibRaw LLC, which is dual licensed\nLGPL-2.1 / CDDL-1.0 and used here under LGPL-2.1, reproduced below.`, read(web, 'licenses/LGPL-2.1.txt'));
+}
+writeFileSync(join(out, 'NOTICE.txt'), `Film engine data for SOLBE Web
+
+profiles/ and catalogue.json: from spektrafilm 0.3.3 by Andrea Volpato
+(https://github.com/andreavolpato/spektrafilm), CC BY-SA 4.0.
+See ../licenses/spektrafilm-CC-BY-SA-4.0.txt. Changes: whitespace removed;
+catalogue.json holds each profile's description and a shortened density curve
+rounded to three decimals. Earlier changes: ../licenses/CHANGELOG.txt.
+
+spectral_tables.json, hanatos2025_spectra.bin, neutral_print_filters.json:
+see ../licenses/third-party-notices.txt for sources and terms. Redistribution
+terms of some underlying scientific datasets are not independently confirmed.
+`);
 cpSync(join(repo, 'icon.png'), join(web, 'public/icon.png'));
 console.log(`engine assets: ${catalogue.length} profiles`);

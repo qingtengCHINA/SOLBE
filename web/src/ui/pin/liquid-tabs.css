@@ -1,0 +1,193 @@
+/*
+ * LiquidTabs: adapted from Pin UI, Copyright Rachit Thakur, MIT License. See public/licenses/pin-ui.txt.
+ * Changes: rows and overflow menu removed; SOLBE sizing at the end.
+ */
+/* ===========================================================================
+   Liquid Tabs.
+
+   The card's body and its active tab are two shapes under one goo filter, so
+   the tab is part of the card; the grey strip behind the other tabs sits
+   outside the filter, under both. Everything is themed through the tokens
+   below, which cross-fade when the theme flips.
+=========================================================================== */
+
+.pltabs {
+  --pltabs-card: #ffffff;
+  --pltabs-strip: #dfdfe2;
+  --pltabs-text: #0a0a0a;
+  --pltabs-tab-idle: #52525b;
+  --pltabs-muted: #71717a;
+  --pltabs-faint: #a1a1aa;
+  --pltabs-divider: #ececee;
+  --pltabs-hover: rgb(0 0 0 / 0.045);
+  --pltabs-ring: rgb(10 10 10 / 0.3);
+  --pltabs-avatar: #efeff1;
+  --pltabs-avatar-fg: #0a0a0a;
+  --pltabs-avatar-on: #1c1c1e;
+  --pltabs-avatar-on-fg: #ffffff;
+  --pltabs-card-shadow: drop-shadow(0 1px 1px rgb(0 0 0 / 0.04)) drop-shadow(0 8px 22px rgb(0 0 0 / 0.08));
+  --pltabs-menu-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  color: var(--pltabs-text);
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pltabs[data-theme="dark"] {
+  --pltabs-card: #1d1d20;
+  --pltabs-strip: #141416;
+  --pltabs-text: #f4f4f5;
+  --pltabs-tab-idle: #a1a1aa;
+  --pltabs-muted: #8e8e96;
+  --pltabs-faint: #63636b;
+  --pltabs-divider: #2a2a2e;
+  --pltabs-hover: rgb(255 255 255 / 0.05);
+  --pltabs-ring: rgb(255 255 255 / 0.35);
+  --pltabs-avatar: #2a2a2f;
+  --pltabs-avatar-fg: #f4f4f5;
+  --pltabs-avatar-on: #f4f4f5;
+  --pltabs-avatar-on-fg: #111113;
+  --pltabs-card-shadow: drop-shadow(0 1px 0 rgb(255 255 255 / 0.04)) drop-shadow(0 12px 28px rgb(0 0 0 / 0.55));
+  --pltabs-menu-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+.pltabs__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* surfaces cross-fade when the theme flips */
+.pltabs__strip,
+.pltabs__body,
+.pltabs__blob,
+.pltabs__divider {
+  transition: background-color 0.4s ease;
+}
+
+.pltabs__strip {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  left: 0;
+  background: var(--pltabs-strip);
+}
+
+.pltabs__surface {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: var(--pltabs-card-shadow);
+}
+
+.pltabs__gooLayer {
+  position: absolute;
+  inset: 0;
+}
+
+.pltabs__body {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--pltabs-card);
+}
+
+.pltabs__blob {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--pltabs-card);
+}
+
+/* ── tabs ── */
+
+.pltabs__bar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.pltabs__tabs {
+  display: flex;
+  align-items: stretch;
+}
+
+.pltabs__tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  color: var(--pltabs-tab-idle);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.3s ease,
+    font-weight 0.3s ease;
+}
+
+.pltabs__tab[data-active="true"] {
+  color: var(--pltabs-text);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .pltabs__tab:hover {
+    color: var(--pltabs-text);
+  }
+}
+
+.pltabs__tabLabel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  padding: 0 2px;
+  white-space: nowrap;
+}
+
+.pltabs__tab:focus-visible .pltabs__tabLabel {
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--pltabs-ring);
+}
+
+.pltabs__tabText {
+  display: block;
+}
+
+.pltabs__underline {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 60px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--pltabs-text);
+  translate: -50% 0;
+}
+
+/* SOLBE sizing */
+.pltabs { max-width: none; flex: 1; min-height: 0; display: flex; flex-direction: column; font-family: inherit; user-select: auto; }
+.pltabs[data-theme="dark"] { --pltabs-card: var(--panel); --pltabs-strip: var(--bg-2); --pltabs-text: var(--ink); --pltabs-tab-idle: var(--ink-2); --pltabs-card-shadow: none; }
+.pltabs__gooLayer { bottom: auto; }
+.pltabs__below { position: absolute; right: 0; bottom: 0; left: 0; background: var(--pltabs-card); }
+.pltabs__bar { flex: none; }
+.pltabs__tabs { flex: 1; }
+.pltabs__tab { flex: 1; min-width: 0; padding: 0 4px; font-size: 13px; letter-spacing: 0; }
+.pltabs__underline { width: 18px; height: 2px; bottom: 5px; background: var(--accent); }
+.pltabs__dot { position: absolute; top: 12px; right: calc(50% - 22px); width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.pltabs__panel { position: relative; flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
