@@ -4,6 +4,7 @@ import { cctfId } from '../engine/color';
 import { type OutputSpace, type Recipe, baseRecipe } from '../engine/params';
 import { GPU, type Tex } from './gl';
 import { type Region, type Job, Pipeline, displayMatrix } from './pipeline';
+import { type DepthMap, LensBlur, type LensData } from './lens';
 import { type Geometry, type SourceImage, coveredRect, geometry, reduce } from './source';
 
 const TILE = 1024, SINGLE = 2048;
@@ -24,6 +25,12 @@ export class Engine {
   /** Prepared full-resolution job, reused while the user pans at 1:1. */
   private detail: { key: string; job: Job } | null = null;
 
+  private lens!: LensBlur;
+  /** Blurred preview input, kept while only film settings change. */
+  private blurred: { key: string; tex: Tex } | null = null;
+  /** 35 mm equivalent focal length the photo was taken with, 0 if unknown. */
+  focal35 = 0;
+
   constructor(private base: string) {
     this.gpu = new GPU(new OffscreenCanvas(16, 16));
     this.pipe = new Pipeline(this.gpu);
@@ -41,6 +48,9 @@ export class Engine {
       this.json('spectral_tables.json'), this.json('neutral_print_filters.json'), fetch(this.url('hanatos2025_spectra.bin')).then((r) => r.arrayBuffer()),
     ]);
     setSpectralData(buildSpectralData(tables, spectra, filters));
+    const lenses: LensData[] = await this.json('lenses/lenses.json');
+    const spots = await Promise.all(lenses.map((l) => fetch(this.url(`lenses/${l.id}.bin`)).then((r) => r.arrayBuffer())));
+    this.lens = new LensBlur(this.gpu, new Map(lenses.map((l, i) => [l.id, { ...l, spots: new Uint8Array(spots[i]) }])));
   }
   async profile(stock: string): Promise<Profile> {
     let p = this.profiles.get(stock);
@@ -55,6 +65,25 @@ export class Engine {
     if (this.trc) { this.gpu.free(this.trc.tex); this.trc = null; }
     this.pipe.dispose();
     this.source = src;
+    this.setDepth(null);
+  }
+  setDepth(map: DepthMap | null) { this.dropDetail(); this.dropBlurred(); this.lens.setDepth(map); }
+  private dropBlurred() { if (this.blurred) this.gpu.free(this.blurred.tex); this.blurred = null; }
+  /** Upright picture for the depth model: linear ProPhoto RGB plus its size. */
+  upright(width: number, height: number): Float32Array {
+    const s = this.need(), long = Math.max(width, height), { src, tex } = this.scaled(Math.min(1536, Math.max(s.width, s.height)));
+    const g = geometry(src.width, src.height, src.orientation, { aspect: 'original', rotate: 0, flip: false }), whole = this.ingest(src, g, { x: 0, y: 0, w: g.width, h: g.height }, tex);
+    const small = long <= Math.max(g.width, g.height) ? this.gpu.run('shrink', { w: width, h: height }, { uA: whole }, { uDst: [width, height] }) : this.gpu.run('mixb', { w: width, h: height }, { uA: whole, uB: whole }, { uWA: [0, 0, 0], uWB: [1, 1, 1], uMap: [g.width / width, g.height / height, 0, 0] });
+    const d = this.gpu.read(small), out = new Float32Array(width * height * 3);
+    for (let i = 0; i < width * height; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = d[i * 4 + c];
+    this.gpu.free(whole, small);
+    return out;
+  }
+  /** Loads a region and, when the recipe asks for it, runs it through the simulated lens first. */
+  private input(r: Recipe, s: SourceImage, g: Geometry, region: Region, whole?: Tex, show = false): Tex {
+    if (!show && !this.lens.active(r)) return this.ingest(s, g, region, whole);
+    const [w, h] = s.orientation >= 5 ? [s.height, s.width] : [s.width, s.height];
+    return this.lens.render(r, w, h, this.focal35, region, (q) => this.ingest(s, g, q, whole), show);
   }
   private dropDetail() { this.detail?.job.dispose(); this.detail = null; }
   private need(): SourceImage { if (!this.source) throw new Error('no-image'); return this.source; }
@@ -99,13 +128,25 @@ export class Engine {
     return c.transferToImageBitmap();
   }
   /** Whole-frame preview at a reduced size. */
-  async preview(r: Recipe, longEdge: number, thumb = false): Promise<{ bitmap: ImageBitmap; bins: Uint32Array }> {
+  async preview(r: Recipe, longEdge: number, thumb = false, depth = false): Promise<{ bitmap: ImageBitmap; bins: Uint32Array }> {
     const { src, tex } = this.scaled(longEdge), g = geometry(src.width, src.height, src.orientation, r.frame);
+    const all = { x: 0, y: 0, w: g.width, h: g.height }, own = src === this.source ? undefined : tex;
+    if (depth && this.lens.map) {
+      const t = this.input(r, src, g, all, own, true), bitmap = this.present(t, 'sRGB');
+      this.gpu.free(t);
+      return { bitmap, bins: new Uint32Array(768) };
+    }
     const job = await this.makeJob(r, g.width, g.height, thumb ? this.thumbs : this.pipe);
-    const input = this.ingest(src, g, { x: 0, y: 0, w: g.width, h: g.height }, src === this.source ? undefined : tex);
+    const lens = !thumb && this.lens.active(r);
+    let input: Tex;
+    if (lens) {
+      const key = JSON.stringify([longEdge, r.lens, r.frame, this.focal35]);
+      if (this.blurred?.key !== key) { this.dropBlurred(); this.blurred = { key, tex: this.input(r, src, g, all, own) }; }
+      input = this.blurred.tex;
+    } else input = this.ingest(src, g, all, own);
     const out = job.render(input);
     const bins = thumb ? new Uint32Array(0) : this.histogram(out), bitmap = this.present(out, r.output.space);
-    this.gpu.free(input, out); job.dispose();
+    this.gpu.free(lens ? null : input, out === input ? null : out); job.dispose();
     return { bitmap, bins };
   }
   private histogram(tex: Tex): Uint32Array {
@@ -119,7 +160,7 @@ export class Engine {
   private async global(job: Job, r: Recipe) {
     if (r.bypass) return;
     const p = this.scaled(this.proxy), g = geometry(p.src.width, p.src.height, p.src.orientation, r.frame);
-    const input = this.ingest(p.src, g, { x: 0, y: 0, w: g.width, h: g.height }, p.tex);
+    const input = this.input(r, p.src, g, { x: 0, y: 0, w: g.width, h: g.height }, p.tex);
     job.prepare(input);
     this.gpu.free(input);
   }
@@ -128,7 +169,7 @@ export class Engine {
     // Origins stay on a coarse grid so that pyramid levels line up between neighbours.
     const m = job.r.bypass ? 0 : job.margin, x = Math.max(0, Math.floor((core.x - m) / 16) * 16), y = Math.max(0, Math.floor((core.y - m) / 16) * 16);
     const outer = { x, y, w: Math.min(g.width, core.x + core.w + m) - x, h: Math.min(g.height, core.y + core.h + m) - y };
-    const input = this.ingest(s, g, outer), tex = job.render(input, outer, linear);
+    const input = this.input(job.r, s, g, outer), tex = job.render(input, outer, linear);
     this.gpu.free(input);
     return { tex, dx: core.x - x, dy: core.y - y };
   }

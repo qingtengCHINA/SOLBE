@@ -1,4 +1,6 @@
+// Copies the depth model and its runtime from node_modules, too.
 // Copies the engine's spectral data from the Swift package and derives a small stock catalogue for the UI.
+import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +30,17 @@ writeFileSync(join(out, 'catalogue.json'), JSON.stringify(catalogue));
 for (const f of ['spectral_tables.json', 'hanatos2025_spectra.bin']) cpSync(join(src, f), join(out, f));
 cpSync(join(src, 'filters/neutral_print_filters.json'), join(out, 'neutral_print_filters.json'));
 
+mkdirSync(join(out, 'lenses'), { recursive: true });
+for (const f of readdirSync(join(web, 'lenses'))) cpSync(join(web, 'lenses', f), join(out, 'lenses', f));
+
+// Depth model for lens blur (Depth Anything V2 Small, Apache-2.0), and the runtime that executes it. Both are served by the site itself.
+const model = 'depth-anything-v2-small-q4f16.onnx', bytes = readFileSync(join(web, 'node_modules/img-auto-parallax/models', model));
+if (createHash('sha256').update(bytes).digest('hex') !== 'eca72971aea64216d767c70c534160de53b5435b588d362bac6dbd5a73f9bf1e') throw new Error(`${model}: unexpected contents`);
+mkdirSync(join(web, 'public/models'), { recursive: true });
+writeFileSync(join(web, 'public/models', model), bytes);
+// Saved as .js because not every host serves .mjs as a script.
+for (const [f, as] of [['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.js'], ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.wasm']]) cpSync(join(web, 'node_modules/onnxruntime-web/dist', f), join(web, 'public/models', as));
+
 // Licence texts served with the site.
 const texts = join(web, 'public/licenses'), read = (...p) => readFileSync(join(...p), 'utf8').trim();
 mkdirSync(texts, { recursive: true });
@@ -47,6 +60,14 @@ put('interface.txt', ...['react', 'react-dom', 'scheduler', 'zustand'].map((n) =
 put('codecs.txt',
   pkg('@jsquash/jpeg'), read(web, 'node_modules/@jsquash/jpeg/codec/LICENSE.codec.md'), pkg('@jsquash/webp'), read(web, 'node_modules/@jsquash/webp/codec/LICENSE.codec.md'),
   pkg('@jsquash/avif'), read(web, 'licenses/avif-codec.txt'), pkg('@jsquash/jxl'), read(web, 'licenses/jpeg-xl-codec.txt'), pkg('wasm-feature-detect'), pkg('utif2'), pkg('pako'));
+{
+  const p = JSON.parse(read(web, 'node_modules/onnxruntime-web/package.json'));
+  put('depth.txt', `Depth Anything V2 Small (depth-anything-v2-small-q4f16.onnx, sha256 eca72971...f9bf1e)
+By Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng and Hengshuang Zhao.
+https://github.com/DepthAnything/Depth-Anything-V2 - Apache License 2.0, reproduced below.
+ONNX export with q4f16 quantisation from https://huggingface.co/onnx-community/depth-anything-v2-small, unmodified,
+obtained through the npm package img-auto-parallax. Only the Small model is under Apache-2.0.`, read(web, 'node_modules/img-auto-parallax/models/LICENSE-2.0.txt'), `onnxruntime-web ${p.version} (${p.license})\n\n${read(web, 'licenses/onnxruntime.txt')}`);
+}
 put('libheif.txt', pkg('libheif-js'), read(repo, 'LICENSE'));
 {
   const p = JSON.parse(read(web, 'node_modules/libraw-wasm/package.json'));

@@ -95,7 +95,7 @@ export function summary(x: Exif | null) {
   const n = (m: Map<number, ExifEntry>, t: number) => { const v = m.get(t)?.value; if (!Array.isArray(v)) return 0; const a = v[0]; return Array.isArray(a) ? (a[1] ? a[0] / a[1] : 0) : (a ?? 0); };
   return {
     make: s(x.image, TAG.Make), model: s(x.image, TAG.Model), lens: s(x.photo, TAG.Lens), date: s(x.photo, TAG.Original) || s(x.image, TAG.DateTime),
-    exposure: n(x.photo, TAG.Exposure), aperture: n(x.photo, TAG.FNumber), iso: n(x.photo, TAG.ISO), focal: n(x.photo, TAG.Focal), gps: x.gps.size > 0,
+    exposure: n(x.photo, TAG.Exposure), aperture: n(x.photo, TAG.FNumber), iso: n(x.photo, TAG.ISO), focal: n(x.photo, TAG.Focal), focal35: n(x.photo, TAG.Focal35), gps: x.gps.size > 0,
   };
 }
 export type ExifSummary = NonNullable<ReturnType<typeof summary>>;

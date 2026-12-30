@@ -10,7 +10,7 @@ An iOS app that adds large-aperture lens bokeh to smartphone photos and computes
 
 The film engine is a Swift and Metal port of [spektrafilm](https://github.com/andreavolpato/spektrafilm) with custom grain and scanner models. Film simulation works with just the IPA. Bokeh needs four additional files.
 
-A browser version of the film engine lives in [`web/`](web/README.md). It processes photos on the device and exports lossless files. Lens bokeh is iOS only.
+A browser version of the film engine lives in [`web/`](web/README.md). It processes photos on the device and exports lossless files. It includes a lighter lens blur based on Depth Anything V2 Small.
 
 ## Additional files
 

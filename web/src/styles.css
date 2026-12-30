@@ -46,6 +46,9 @@ small { font-size: 12px; }
 .stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; }
 .stage[data-pan="true"] { cursor: grab; }
 .stage[data-pan="true"]:active { cursor: grabbing; }
+.stage[data-focus="true"] { cursor: crosshair; }
+.focus { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 1.5px solid #ffd54a; border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(0 0 0 / .3); pointer-events: none; animation: focus .28s ease-out; }
+@keyframes focus { from { opacity: 0; width: 76px; height: 76px; margin: -38px 0 0 -38px; } }
 .stage[data-loupe="true"] { cursor: none; }
 .picture { position: absolute; top: 50%; left: 50%; will-change: transform; }
 .picture canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

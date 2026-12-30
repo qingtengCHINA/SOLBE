@@ -13,6 +13,7 @@ import { type Level, type Tab, getPath, sanitize, setPath } from './schema';
 export interface Stock extends ProfileInfo { trace: (number | null)[][] }
 export interface Preset { id: string; name: string; recipe: Recipe }
 export interface Preview { bitmap: ImageBitmap; bins: Uint32Array; frame: { width: number; height: number }; draft: boolean }
+export type DepthState = { state: 'none' | 'ready' | 'failed' } | { state: 'busy'; progress: number };
 export type Dialog = 'export' | 'info' | 'keys' | null;
 
 const load = <T>(key: string, fallback: T): T => { try { const v = localStorage.getItem(`solbe.${key}`); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; } };
@@ -25,6 +26,7 @@ interface State {
   recipe: Recipe; past: Recipe[]; future: Recipe[]; gesture: { key: string; at: number } | null; dragging: boolean;
   preview: Preview | null; original: Preview | null; thumbs: Record<string, ImageBitmap>; rendering: boolean;
   tab: Tab; level: Level; compare: 'off' | 'split'; held: boolean; loupe: boolean; dialog: Dialog;
+  depth: DepthState; /** Shows distance colours instead of the picture. */ depthView: boolean;
   presets: Preset[]; exportOptions: ExportOptions; toast: { id: number; text: L; bad?: boolean } | null;
   edit: (path: string, value: unknown) => void;
   replace: (r: Recipe, key?: string) => void;
@@ -56,7 +58,7 @@ function withFilm(s: State, r0: Recipe, stock: string, scan?: boolean): Recipe {
 /** A look keeps the photo's own basic edits and framing. */
 export function lookRecipe(s: State, l: Look): Recipe {
   const b = baseRecipe();
-  b.basic = s.recipe.basic; b.frame = s.recipe.frame; b.output = s.recipe.output; b.scanner.model = l.model ?? 'hs1800';
+  b.basic = s.recipe.basic; b.frame = s.recipe.frame; b.lens = s.recipe.lens; b.output = s.recipe.output; b.scanner.model = l.model ?? 'hs1800';
   let r = withFilm(s, b, l.film, !!l.scan);
   if (l.print) r = applyNeutralFilters({ ...r, print: l.print }, s.filters);
   if (l.scan) applyScannerDefaults(r, r.scanner.model);
@@ -69,7 +71,7 @@ export const useApp = create<State>((set, get) => ({
   boot: 'loading', bootError: '', stocks: [], filters: {}, photo: null, opening: null,
   recipe: baseRecipe(), past: [], future: [], gesture: null, dragging: false,
   preview: null, original: null, thumbs: {}, rendering: false,
-  tab: 'film', level: load<Level>('level', 0), compare: 'off', held: false, loupe: false, dialog: null,
+  tab: 'film', level: load<Level>('level', 0), compare: 'off', held: false, loupe: false, dialog: null, depth: { state: 'none' }, depthView: false,
   presets: load<Preset[]>('presets', []).filter((p) => p?.id && p?.recipe), exportOptions: { ...defaultExport('tiff'), ...load<Partial<ExportOptions>>('export', {}), longEdge: null }, toast: null,
 
   replace: (recipe, id = '') => set((s) => {
@@ -99,6 +101,8 @@ export const useApp = create<State>((set, get) => ({
     if (!j || j.version !== 1 || !ok(j.film, 'filming') || !ok(j.print, 'printing')) return false;
     const r = sanitize(baseRecipe(j.film, j.print), j);
     r.film = j.film!; r.print = j.print!; r.version = 1;
+    // A focus point belongs to the picture it was set on.
+    r.lens.focusX = s.recipe.lens.focusX; r.lens.focusY = s.recipe.lens.focusY;
     s.replace(r);
     return true;
   },

@@ -1,7 +1,8 @@
 SOLBE Web 1.0.0 — 2026-12-30
 
 Added web/, a browser version of the film engine (TypeScript and WebGL2).
-Photos are processed on the device. Lens blur is not included.
+Photos are processed on the device. Lens blur uses Depth Anything V2 Small
+(Apache 2.0) and spots traced from the HC lens prescriptions in this repository.
 Data: the 28 profiles are copied with whitespace removed, values unchanged;
 catalogue.json adds a shortened density curve per profile, rounded to three
 decimals, for drawings in the interface. Both stay under CC BY-SA 4.0.

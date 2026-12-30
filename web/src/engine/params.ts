@@ -14,6 +14,14 @@ export interface DiffusionFilter {
   coreIntensity: number; coreSize: number; haloIntensity: number; haloSize: number; bloomIntensity: number; bloomSize: number;
 }
 
+export interface LensSettings {
+  on: boolean; model: 'hc50ii' | 'hc80' | 'hc150'; aperture: number;
+  /** Focus point in the upright, uncropped picture (0–1); −1 lets the app choose. */
+  focusX: number; focusY: number;
+  /** Depth strength: disparity of the nearest object in 1/m. */
+  amount: number; lights: number; vignette: number;
+}
+
 export interface Recipe {
   version: 1;
   film: string;
@@ -23,6 +31,7 @@ export interface Recipe {
   scanFilm: boolean;
   basic: { exposure: number; temperature: number; tint: number; saturation: number; vibrance: number };
   frame: { aspect: Aspect; rotate: 0 | 90 | 180 | 270; flip: boolean };
+  lens: LensSettings;
   camera: {
     ev: number; autoExposure: boolean; metering: Metering; lensBlurUM: number; formatMM: number;
     uv: V3; ir: V3; diffusion: DiffusionFilter;
@@ -68,6 +77,7 @@ export const baseRecipe = (film = 'kodak_portra_400', print = 'kodak_portra_endu
   version: 1, film, print, bypass: false, scanFilm: false,
   basic: { exposure: 0, temperature: 5500, tint: 0, saturation: 1, vibrance: 0 },
   frame: { aspect: 'original', rotate: 0, flip: false },
+  lens: { on: false, model: 'hc80', aperture: 1.8, focusX: -1, focusY: -1, amount: 2, lights: 0.5, vignette: 0.5 },
   camera: {
     ev: 0, autoExposure: false, metering: 'center_weighted', lensBlurUM: 0, formatMM: 35,
     uv: [0, 410, 8], ir: [0, 675, 15], diffusion: diffusion(),

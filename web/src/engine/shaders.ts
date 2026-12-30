@@ -1,4 +1,5 @@
 /** GLSL ES 3.00 fragment programs. Ported from SpektrafilmShaders.metal; every pass is a full-screen triangle on RGBA32F. */
+import { lensPrograms } from '../render/lensShaders';
 export const VERTEX = `#version 300 es
 void main(){ vec2 p = vec2((gl_VertexID<<1)&2, gl_VertexID&2); gl_Position = vec4(p*2.0-1.0, 0.0, 1.0); }`;
 
@@ -130,6 +131,7 @@ const one = 'uniform sampler2D uA;';
 const two = 'uniform sampler2D uA, uB;';
 
 export const FRAGMENTS = {
+  ...lensPrograms(P),
   /** Source samples → linear ProPhoto RGB in frame orientation. */
   ingest: P(`uniform usampler2D uInt; uniform sampler2D uFlt, uTRC; uniform bool uIsInt, uHasTRC; uniform ivec4 uRot; uniform ivec2 uOff; uniform mat3 uM;`, `
     ivec2 p=ivec2(uRot.x*PX.x+uRot.y*PX.y,uRot.z*PX.x+uRot.w*PX.y)+uOff; vec3 v;

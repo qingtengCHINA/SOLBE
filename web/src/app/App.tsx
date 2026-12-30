@@ -51,7 +51,7 @@ function Editor({ active }: { active: boolean }) {
         return;
       }
       if (k === '\\' || (k === ' ' && !/^(BUTTON|A)$/.test(el.tagName))) { done(); if (!e.repeat) hold(true); }
-      else if (/^[1-5]$/.test(k)) set({ tab: TABS[Number(k) - 1].key });
+      else if (/^[1-6]$/.test(k)) set({ tab: TABS[Number(k) - 1].key });
       else if (k === 's') set({ compare: s.compare === 'off' ? 'split' : 'off' });
       else if (k === 'l') set({ loupe: !s.loupe });
       else if (k === 'i') set({ dialog: 'info' });
@@ -114,7 +114,7 @@ function Info() {
   return <Sheet title={t(['照片信息', 'Photo info'])} onClose={() => useApp.setState({ dialog: null })}><dl className="info">{rows.filter(([, v]) => v).map(([k, v]) => <div key={k[1]}><dt>{t(k)}</dt><dd>{v}</dd></div>)}</dl>{p.notices.map((n) => <p key={n} className="note">{t(NOTICE[n])}</p>)}</Sheet>;
 }
 function Keys() {
-  const t = useT(), K: [string, L][] = [['Ctrl/⌘ Z', ['撤销', 'Undo']], ['Ctrl/⌘ ⇧ Z', ['重做', 'Redo']], ['Ctrl/⌘ E', ['导出', 'Export']], ['Ctrl/⌘ O', ['打开照片', 'Open photo']], ['\\', ['按住看原片', 'Hold for original']], ['S', ['分屏对比', 'Split compare']], ['L', ['放大镜', 'Loupe']], ['[  ]', ['上一卷 / 下一卷胶片', 'Previous / next film']], ['1 – 5', ['切换面板', 'Switch panel tab']], ['0', ['适应窗口', 'Fit']], ['9', ['100%', '100%']], ['+  −', ['缩放', 'Zoom']], ['F', ['全屏', 'Full screen']], ['⇧', ['拖动滑块时按住，精细调节', 'Hold while dragging a slider for fine control']]];
+  const t = useT(), K: [string, L][] = [['Ctrl/⌘ Z', ['撤销', 'Undo']], ['Ctrl/⌘ ⇧ Z', ['重做', 'Redo']], ['Ctrl/⌘ E', ['导出', 'Export']], ['Ctrl/⌘ O', ['打开照片', 'Open photo']], ['\\', ['按住看原片', 'Hold for original']], ['S', ['分屏对比', 'Split compare']], ['L', ['放大镜', 'Loupe']], ['[  ]', ['上一卷 / 下一卷胶片', 'Previous / next film']], ['1 – 6', ['切换面板', 'Switch panel tab']], ['0', ['适应窗口', 'Fit']], ['9', ['100%', '100%']], ['+  −', ['缩放', 'Zoom']], ['F', ['全屏', 'Full screen']], ['⇧', ['拖动滑块时按住，精细调节', 'Hold while dragging a slider for fine control']]];
   return <Sheet title={t(['快捷键', 'Shortcuts'])} onClose={() => useApp.setState({ dialog: null })}><dl className="info keys">{K.map(([k, l]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{t(l)}</dd></div>)}</dl></Sheet>;
 }
 function Toast() {

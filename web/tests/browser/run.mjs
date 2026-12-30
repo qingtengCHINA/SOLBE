@@ -13,7 +13,7 @@ try {
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GPU stall')) console.log('[page]', m.text()); });
   p.on('pageerror', (e) => console.log('[error]', e.message));
   await p.goto(`http://localhost:${port}/tests/browser/${name}.html?${query}`);
-  await p.waitForFunction('window.result', null, { timeout: 110000 });
+  await p.waitForFunction('window.result', null, { timeout: 280000 });
   const r = await p.evaluate('window.result');
   console.log(r.log.join('\n'));
   if (shot) await p.screenshot({ path: shot, fullPage: true });

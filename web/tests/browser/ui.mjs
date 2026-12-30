@@ -1,4 +1,4 @@
-// End-to-end check of the built site: node tests/browser/ui.mjs [edit|export|mobile]   (default: all, in parallel)
+// End-to-end check of the built site: node tests/browser/ui.mjs [edit|export|lens|mobile]   (default: all, in parallel)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { serve } from './serve.mjs';
@@ -47,6 +47,22 @@ const parts = {
       await page.click('.export__go .btn');
       assert.ok((await got).suggestedFilename().endsWith(`.${ext}`), name);
     }
+    assert.deepEqual(problems, []);
+  },
+  async lens() {
+    const { page, problems, settle, mean } = await open(), start = await mean();
+    page.setDefaultTimeout(120000);
+    await page.click('[role=tab]:has-text("镜头")');
+    await page.click('[role=switch][aria-label="镜头虚化"]');
+    await page.waitForSelector('button:has-text("查看景深")'); await settle();
+    const auto = await mean();
+    assert.notEqual(auto, start, 'lens blur changes the picture');
+    const b = await page.locator('.picture').boundingBox();
+    await page.mouse.click(b.x + b.width * 0.2, b.y + b.height * 0.15); await settle();
+    assert.equal(await page.locator('.focus').count(), 1, 'focus mark');
+    assert.notEqual(await mean(), auto, 'tapping moves the focus');
+    await page.click('button:has-text("自动对焦")'); await settle();
+    assert.equal(await mean(), auto, 'auto focus restores it');
     assert.deepEqual(problems, []);
   },
   async mobile() {

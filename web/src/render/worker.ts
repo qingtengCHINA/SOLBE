@@ -22,11 +22,14 @@ const handlers: { [N in CallName]: Handler<N> } = {
   },
   async open({ file, name }) {
     const d = await decodeFile(file, name), i = d.image, turned = i.orientation >= 5;
-    need().setSource(i); exif = d.exif;
+    const e = need();
+    e.setSource(i); exif = d.exif; e.focal35 = summary(exif)?.focal35 ?? 0;
     return { name, size: file.size, width: turned ? i.height : i.width, height: turned ? i.width : i.height, kind: d.kind, bits: d.bits, profile: d.profile, raw: d.raw, notices: d.notices, exif: summary(d.exif) };
   },
   async close() { need().setSource(null); exif = null; return null; },
-  async preview({ recipe, longEdge, thumb }) { const e = need(); return { ...(await e.preview(recipe, longEdge, thumb)), frame: e.frameSize(recipe) }; },
+  async preview({ recipe, longEdge, thumb, depth }) { const e = need(); return { ...(await e.preview(recipe, longEdge, thumb, depth)), frame: e.frameSize(recipe) }; },
+  async upright({ width, height }) { return need().upright(width, height); },
+  async depth(map) { need().setDepth(map); return null; },
   async region({ recipe, rect }) { return need().region(recipe, rect); },
   async export({ recipe, options }, id) {
     cancelled = false;
@@ -51,7 +54,7 @@ scope.onmessage = ({ data }: MessageEvent<Request>) => {
     try {
       const out = await (handlers[data.name] as Handler<CallName>)(data.data as never, data.id);
       const bitmap = out instanceof ImageBitmap ? out : (out as { bitmap?: ImageBitmap } | null)?.bitmap;
-      post({ id: data.id, ok: true, data: out }, bitmap ? [bitmap] : []);
+      post({ id: data.id, ok: true, data: out }, bitmap ? [bitmap] : out instanceof Float32Array ? [out.buffer as ArrayBuffer] : []);
     } catch (e) { post({ id: data.id, ok: false, error: e instanceof RangeError ? 'memory' : e instanceof Error ? e.message : String(e) }); }
   };
   if (data.name === 'cancel') void run(); else tail = tail.then(run);

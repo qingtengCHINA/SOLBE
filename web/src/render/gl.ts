@@ -118,6 +118,16 @@ export class GPU {
     return { t, w: n, h: n, pooled: false };
   }
 
+  /** Half-float RGBA volume with linear filtering. */
+  uploadVolume(data: Float32Array, w: number, h: number, d: number): Tex {
+    const gl = this.gl, t = gl.createTexture()!, T = gl.TEXTURE_3D;
+    gl.bindTexture(T, t);
+    gl.texImage3D(T, 0, gl.RGBA16F, w, h, d, 0, gl.RGBA, gl.FLOAT, data);
+    gl.texParameteri(T, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(T, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(T, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(T, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+    return { t, w, h, pooled: false };
+  }
+
   /** Runs one pass into a new target of the given size, or into the canvas when `size` is null. */
   run(name: ProgramName, size: { w: number; h: number } | null, textures: Record<string, Tex | null | undefined>, uniforms: Record<string, Value> = {}): Tex {
     const gl = this.gl, prog = this.program(name), out = size ? this.target(size.w, size.h) : null;
@@ -130,7 +140,7 @@ export class GPU {
       const u = prog.uniforms.get(key), v = uniforms[key];
       if (!u) continue;
       switch (u.type) {
-        case gl.FLOAT: gl.uniform1f(u.loc, v as number); break;
+        case gl.FLOAT: if (typeof v === 'object') gl.uniform1fv(u.loc, flat(v)); else gl.uniform1f(u.loc, v as number); break;
         case gl.BOOL: case gl.INT: gl.uniform1i(u.loc, Number(v)); break;
         case gl.UNSIGNED_INT: gl.uniform1ui(u.loc, (v as number) >>> 0); break;
         case gl.FLOAT_VEC2: gl.uniform2fv(u.loc, flat(v)); break;

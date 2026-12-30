@@ -20,7 +20,8 @@ npm run preview  # 本地查看构建结果
 
 ## 功能
 
-- **五步流程**：原片、胶片、效果、印相、扫描。每步分基础、进阶、专家三级，参数由 `src/app/schema.ts` 统一描述。
+- **六步流程**：原片、镜头、胶片、效果、印相、扫描。每步分基础、进阶、专家三级，参数由 `src/app/schema.ts` 统一描述。
+- **镜头虚化**：估计画面远近，点按照片对焦，用三支哈苏 HC 镜头的光线追踪光斑重新虚化。可调光圈、强度、高光光斑和暗角，可查看景深分布。首次使用载入约 34 MB。
 - **20 种胶片、8 种相纸、4 种扫描仪**，以及 8 个一键风格。胶片栏用你自己的照片生成缩略图。
 - **查看**：缩放平移、100% 实时细节、1:1 放大镜、分屏对比、按住看原片、直方图。
 - **配方**：撤销重做、本机保存、JSON 导入导出。
@@ -46,7 +47,7 @@ JPEG、PNG（8/16-bit）、TIFF（8/16/32-bit）、HEIC、WebP、AVIF、JPEG XL�
 
 ## 与 iOS 版的差别
 
-- 没有镜头虚化。它依赖仅限非商业研究的 Depth Pro 2 权重，不适合随网页分发。
+- 镜头虚化是轻量版。深度来自 Depth Anything V2 Small（相对远近），不是 Depth Pro 2；被前景挡住的背景用周围颜色填补，不用 LaMa；不模拟焦内像差、眩光和畸变。树叶、发丝等细碎边缘可能残留清晰的边。
 - 颗粒使用逐像素统计模型，不像 iOS 导出那样逐个放置染料云。
 - 不导出 HEIC，因为编码涉及专利许可。
 
@@ -56,8 +57,14 @@ JPEG、PNG（8/16-bit）、TIFF（8/16/32-bit）、HEIC、WebP、AVIF、JPEG XL�
 npm test                                              # 引擎基准、编解码、参数表
 npm run build && node tests/browser/ui.mjs            # 真实界面（需要 Playwright 与 Chromium）
 node tests/browser/run.mjs 'gpu?part=reference'       # GPU 与双精度参考对比，另有 tiles print、tiles scan
+node tests/browser/run.mjs 'lens?part=optics'         # 虚化光斑与薄透镜公式对比，另有 tiles、look
 node tests/browser/run.mjs 'codec?part=export'        # 导出往返，另有 files
 ```
+
+## 数据来源
+
+- `lenses/` 由 `scripts/bake-lenses.py` 调用仓库的 `depth_generator/optical_sim` 生成（需要 Python、NumPy、SciPy，约 3 分钟）。
+- 深度模型与 ONNX Runtime 在构建时从 npm 包复制到 `public/models/`，并核对 SHA-256。`Cross-Origin-*` 响应头用于启用多线程；没有它们也能运行，只是较慢。
 
 ## 许可
 

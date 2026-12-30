@@ -1,4 +1,4 @@
-/** Right-hand panel: five tabs, three depth levels, all generated from the schema. */
+/** Right-hand panel: six tabs, three depth levels, all generated from the schema. */
 import { useMemo, useState } from 'react';
 import type { Aspect } from '../engine/params';
 import { type L, useLang, useT } from '../i18n';
@@ -7,6 +7,7 @@ import { Pad, Ruler, Segmented, Select, Switch } from '../ui/controls';
 import LiquidTabs from '../ui/pin/LiquidTabs';
 import ThermalDial from '../ui/pin/ThermalDial';
 import { type Control, type Ctx, type Level, SECTIONS, type Section, TABS, changed, getPath, sectionPaths } from './schema';
+import { ensureDepth, explain } from './controller';
 import { defaultsFor, save, useApp } from './store';
 import { stripe, stockName } from './stocks';
 
@@ -20,16 +21,16 @@ export function Panel() {
   const ctx: Ctx = { r: recipe, film, raw };
   const sections = SECTIONS[tab].filter((s) => (s.level ?? 0) <= level && (s.when?.(ctx) ?? true));
   const deeper = SECTIONS[tab].filter((s) => s.when?.(ctx) ?? true).reduce((n, s) => n + s.items.filter((i) => Math.max(i.level ?? 0, s.level ?? 0) > level && (i.when?.(ctx) ?? true)).length, 0);
-  const next = LEVELS[level + 1];
+  const next = LEVELS[level + 1], filmTab = tab !== 'photo' && tab !== 'lens';
   const setLevel = (l: Level) => { save('level', l); useApp.setState({ level: l }); };
   return (
     <aside className="panel" aria-label={t(['调整', 'Adjustments'])}>
       <LiquidTabs label={t(['调整分类', 'Adjustment groups'])} active={tab} onSelect={(k) => useApp.setState({ tab: k })}
         tabs={TABS.map((x) => ({ key: x.key, label: t(x.label), dot: SECTIONS[x.key].some((s) => (s.when?.(ctx) ?? true) && changed(recipe, def, sectionPaths(s))) }))}>
         <div className="panel__body">
-          {recipe.bypass && tab !== 'photo' && <p className="note">{t(['当前没有使用胶片。在下方胶片栏选择一卷，即可继续调整。', 'No film is loaded. Pick one from the strip below to continue.'])}</p>}
+          {recipe.bypass && filmTab && <p className="note">{t(['当前没有使用胶片。在下方胶片栏选择一卷，即可继续调整。', 'No film is loaded. Pick one from the strip below to continue.'])}</p>}
           {sections.map((s) => <SectionView key={s.id} s={s} ctx={ctx} def={def} level={level} />)}
-          {next && deeper > 0 && !(recipe.bypass && tab !== 'photo') && <button type="button" className="deeper" onClick={() => setLevel(next[0])}>{t([`还有 ${deeper} 项，切换到${next[1][0]}`, `${deeper} more under ${next[1][1]}`])}<Icon name="chevron" size={14} /></button>}
+          {next && deeper > 0 && !(recipe.bypass && filmTab) && <button type="button" className="deeper" onClick={() => setLevel(next[0])}>{t([`还有 ${deeper} 项，切换到${next[1][0]}`, `${deeper} more under ${next[1][1]}`])}<Icon name="chevron" size={14} /></button>}
         </div>
       </LiquidTabs>
       <footer className="panel__foot">
@@ -75,6 +76,7 @@ function ControlView({ c, ctx, def }: { c: Control; ctx: Ctx; def: Ctx['r'] }) {
       </div>
     );
     case 'frame': return <Frame />;
+    case 'focus': return <Focus />;
     case 'scanMode': return (
       <div className="choices">
         {([[false, ['印到相纸', 'Print on paper'], ['经放大机投到相纸，反差与色彩更厚', 'Enlarged onto paper, richer contrast']], [true, ['直接扫描', 'Direct scan'], ['冲扫店流程，保留更多层次', 'Lab scan, more latitude']]] as [boolean, L, L][]).map(([v, l, d]) => (
@@ -98,6 +100,22 @@ function Frame() {
         <button type="button" className="tb" onClick={() => edit('frame.rotate', (f.rotate + 90) % 360)}><Icon name="rotate" size={15} />{t(['旋转 90°', 'Rotate 90°'])}</button>
         <button type="button" className="tb" aria-pressed={f.flip} onClick={() => edit('frame.flip', !f.flip)}><Icon name="flip" size={15} />{t(['水平翻转', 'Flip'])}</button>
       </div>
+    </>
+  );
+}
+
+function Focus() {
+  const t = useT(), depth = useApp((s) => s.depth), view = useApp((s) => s.depthView), auto = useApp((s) => s.recipe.lens.focusX < 0), { resetPaths, say } = useApp.getState();
+  if (depth.state === 'failed') return <div className="row"><span>{t(['深度模型未能运行', 'The depth model could not run'])}</span><button type="button" className="tb" onClick={() => void ensureDepth().catch((e) => say(explain(e), true))}>{t(['重试', 'Retry'])}</button></div>;
+  if (depth.state !== 'ready') return <p className="note">{t(['正在分析画面远近，完成后自动虚化。', 'Working out distances. The blur appears when this is done.'])}</p>;
+  return (
+    <>
+      <p className="note">{auto ? t(['已自动对焦。点按照片，可以改选对焦位置。', 'Focused automatically. Tap the photo to focus somewhere else.']) : t(['已对焦到所选位置。点按照片可以再次更改。', 'Focused where you tapped. Tap the photo to change it.'])}</p>
+      <div className="row row--btns">
+        <button type="button" className="tb" aria-pressed={auto} onClick={() => !auto && resetPaths(['lens.focusX', 'lens.focusY'])}>{t(['自动对焦', 'Auto focus'])}</button>
+        <button type="button" className="tb" aria-pressed={view} onClick={() => useApp.setState({ depthView: !view })}><Icon name="eye" size={15} />{t(['查看景深', 'Show focus depth'])}</button>
+      </div>
+      {view && <p className="note">{t(['绿色在焦内，红色在焦点之前，蓝色在焦点之后。', 'Green is in focus, red is in front of it, blue is behind it.'])}</p>}
     </>
   );
 }

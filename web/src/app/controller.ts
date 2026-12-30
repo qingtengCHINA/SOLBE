@@ -5,6 +5,7 @@ import { type Recipe, baseRecipe } from '../engine/params';
 import type { L } from '../i18n';
 import { RenderClient } from '../render/client';
 import type { Region } from '../render/pipeline';
+import { estimateDepth } from './depth';
 import { LOOKS } from './looks';
 import { defaultsFor, lookRecipe, useApp } from './store';
 
@@ -19,6 +20,7 @@ export const ERRORS: Record<string, L> = {
   'float-targets': ['显卡不支持浮点渲染，无法运行胶片引擎。', 'This GPU cannot render to float textures, which the film engine needs.'],
   'context-lost': ['显卡连接中断，请刷新页面。', 'The GPU connection was lost. Reload the page.'],
   'webp-size': ['WebP 单边最大 16383 像素，请缩小尺寸或换用其他格式。', 'WebP is limited to 16383 px per side. Export smaller or use another format.'],
+  depth: ['深度模型未能运行，暂时无法虚化。可在「镜头」里重试，或关闭镜头虚化后继续。', 'The depth model could not run, so lens blur is unavailable. Retry under Lens, or turn lens blur off to continue.'],
   cancelled: ['已取消', 'Cancelled'],
 };
 export const explain = (e: unknown): L => { const m = e instanceof Error ? e.message : String(e); return ERRORS[m] ?? [`出错了：${m}`, `Something went wrong: ${m}`]; };
@@ -42,7 +44,7 @@ export async function openPhoto(file: File) {
     photoId++;
     for (const b of Object.values(useApp.getState().thumbs)) b.close();
     const keep = useApp.getState().recipe;
-    useApp.setState({ photo, opening: null, preview: null, original: null, thumbs: {}, past: [], future: [], compare: 'off', recipe: { ...keep, frame: { aspect: 'original', rotate: 0, flip: false } } });
+    useApp.setState({ photo, opening: null, preview: null, original: null, thumbs: {}, past: [], future: [], compare: 'off', depth: { state: 'none' }, depthView: false, recipe: { ...keep, lens: { ...keep.lens, focusX: -1, focusY: -1 }, frame: { aspect: 'original', rotate: 0, flip: false } } });
   } catch (e) {
     useApp.setState({ opening: null });
     // A failed decode leaves the previous picture in the engine untouched.
@@ -52,11 +54,39 @@ export async function openPhoto(file: File) {
 export function closePhoto() {
   photoId++;
   void client.call('close', null);
-  useApp.setState({ photo: null, preview: null, original: null, thumbs: {}, past: [], future: [], compare: 'off', loupe: false, dialog: null });
+  useApp.setState({ photo: null, preview: null, original: null, thumbs: {}, past: [], future: [], compare: 'off', loupe: false, dialog: null, depth: { state: 'none' }, depthView: false });
 }
 
+/** Distance estimate for the open photo. Made once, the first time lens blur is on; export waits for it. */
+let depthJob: { id: number; done: Promise<void> } | null = null;
+export function ensureDepth(): Promise<void> {
+  const { photo, depth } = useApp.getState(), id = photoId;
+  if (!photo || depth.state === 'ready') return Promise.resolve();
+  if (depthJob?.id === id && depth.state === 'busy') return depthJob.done;
+  const report = (progress: number) => { if (id === photoId) useApp.setState({ depth: { state: 'busy', progress } }); };
+  const work = async () => {
+    try {
+      report(0);
+      const map = await estimateDepth(photo.width, photo.height, (width, height) => client.call('upright', { width, height }), report);
+      if (id !== photoId) return;
+      await client.call('depth', map);
+      if (id !== photoId) return;
+      useApp.setState({ depth: { state: 'ready' } });
+      request();
+    } catch (e) {
+      if (id !== photoId) return;
+      console.warn('depth', e);
+      useApp.setState({ depth: { state: 'failed' } });
+      throw new Error('depth');
+    }
+  };
+  depthJob = { id, done: work() };
+  return depthJob.done;
+}
+export const showsDepth = (s: ReturnType<typeof useApp.getState>) => s.depthView && s.tab === 'lens' && s.recipe.lens.on && s.depth.state === 'ready';
+
 /** The picture as opened: same framing, no film, no adjustments. */
-const originalRecipe = (r: Recipe): Recipe => ({ ...r, bypass: true, basic: baseRecipe().basic });
+const originalRecipe = (r: Recipe): Recipe => ({ ...r, bypass: true, basic: baseRecipe().basic, lens: { ...r.lens, on: false } });
 const originalKey = (r: Recipe) => JSON.stringify([photoId, r.frame, r.output.space]);
 
 let viewLong = 1536, running = false, wanted = false, fullTimer = 0, idleTimer = 0, shownOriginal = '';
@@ -73,7 +103,7 @@ async function loop() {
     if (!photo) break;
     useApp.setState({ rendering: true });
     try {
-      const draft = dragging && viewLong > DRAFT, p = await client.call('preview', { recipe, longEdge: draft ? DRAFT : viewLong });
+      const draft = dragging && viewLong > DRAFT, p = await client.call('preview', { recipe, longEdge: draft ? DRAFT : viewLong, depth: showsDepth(useApp.getState()) });
       if (id !== photoId) { p.bitmap.close(); wanted = true; continue; }
       const old = useApp.getState().preview?.bitmap;
       useApp.setState({ preview: { ...p, draft } });
@@ -131,6 +161,7 @@ export const regionOriginal = (recipe: Recipe, rect: Region) => client.call('reg
 
 export async function exportPhoto(options: ExportOptions, onProgress: (p: number, stage: 'render' | 'encode') => void) {
   const { recipe, photo } = useApp.getState();
+  if (recipe.lens.on) await ensureDepth();
   const out = await client.call('export', { recipe, options }, onProgress);
   const stem = photo!.name.replace(/\.[^.]+$/, '') || 'photo', tag = recipe.bypass ? 'edit' : recipe.film.replace(/^(kodak|fujifilm)_/, '');
   return { ...out, name: `${stem}_${tag}.${format(options.format).ext}` };
@@ -144,6 +175,8 @@ export function download(blob: Blob, name: string) {
 
 useApp.subscribe((s, p) => {
   if (s.photo && (s.recipe !== p.recipe || s.photo !== p.photo)) request();
+  if (s.photo && s.recipe.lens.on && s.depth.state === 'none') void ensureDepth().catch((e) => s.say(explain(e), true));
+  if (s.photo && showsDepth(s) !== showsDepth(p)) request();
   if (p.dragging && !s.dragging && s.preview?.draft) request();
   if ((s.compare === 'split' && p.compare !== 'split') || (s.held && !p.held)) void needOriginal();
 });

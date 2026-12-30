@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SECTIONS, getPath, pathsOf, sanitize, setPath } from '../src/app/schema';
+import { fromUpright, toUpright } from '../src/app/focus';
 import { baseRecipe } from '../src/engine/params';
 
 const base = baseRecipe(), controls = Object.values(SECTIONS).flat().flatMap((s) => [...(s.toggle ? [s.toggle] : []), ...s.items.flatMap(pathsOf)]);
@@ -24,4 +25,14 @@ describe('recipe files', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
   it('edits without touching the original', () => { const n = setPath(base, 'camera.uv.0', 1); expect(n.camera.uv[0]).toBe(1); expect(base.camera.uv[0]).toBe(0); expect(n.grain).toBe(base.grain); });
+});
+describe('focus point', () => {
+  it('survives crop, rotation and flip', () => {
+    const p = { width: 6000, height: 4000 };
+    for (const rotate of [0, 90, 180, 270] as const) for (const flip of [false, true]) for (const aspect of ['original', '1:1'] as const) {
+      const f = { aspect, rotate, flip }, [x, y] = toUpright(p, f, 0.3, 0.6), [u, v] = fromUpright(p, f, x, y);
+      expect(u).toBeCloseTo(0.3, 3); expect(v).toBeCloseTo(0.6, 3);
+    }
+    expect(toUpright(p, { aspect: 'original', rotate: 0, flip: false }, 0.3, 0.6)).toEqual([0.3, 0.6]);
+  });
 });

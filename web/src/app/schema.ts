@@ -3,7 +3,7 @@ import type { L } from '../i18n';
 import type { ProfileInfo } from '../engine/data';
 import type { Recipe } from '../engine/params';
 
-export type Tab = 'photo' | 'film' | 'effects' | 'print' | 'scan';
+export type Tab = 'photo' | 'lens' | 'film' | 'effects' | 'print' | 'scan';
 /** 0 basic, 1 advanced, 2 expert */
 export type Level = 0 | 1 | 2;
 export interface Ctx { r: Recipe; film: ProfileInfo; raw: boolean }
@@ -12,7 +12,7 @@ export interface SliderSpec extends Base { kind: 'slider'; path: string; label: 
 export interface ToggleSpec extends Base { kind: 'toggle'; path: string; label: L }
 export interface SelectSpec extends Base { kind: 'select'; path: string; label: L; options: [value: string | number, label: L][]; wide?: boolean }
 export interface PadSpec extends Base { kind: 'pad'; label: L; x: { path: string; label: L; min: number; max: number }; y: { path: string; label: L; min: number; max: number }; center: number; cubic?: boolean }
-export interface CustomSpec extends Base { kind: 'temperature' | 'paper' | 'curve' | 'frame' | 'scanMode' | 'note'; paths?: string[]; text?: L }
+export interface CustomSpec extends Base { kind: 'temperature' | 'paper' | 'curve' | 'frame' | 'scanMode' | 'focus' | 'note'; paths?: string[]; text?: L }
 export type Control = SliderSpec | ToggleSpec | SelectSpec | PadSpec | CustomSpec;
 export interface Section extends Base { id: string; title: L; /** switch shown in the header */ toggle?: string; closed?: boolean; items: Control[] }
 
@@ -55,7 +55,7 @@ export const LIGHTS: [string, L][] = [
 ];
 
 export const TABS: { key: Tab; label: L }[] = [
-  { key: 'photo', label: ['原片', 'Photo'] }, { key: 'film', label: ['胶片', 'Film'] }, { key: 'effects', label: ['效果', 'Effects'] }, { key: 'print', label: ['印相', 'Print'] }, { key: 'scan', label: ['扫描', 'Scan'] },
+  { key: 'photo', label: ['原片', 'Photo'] }, { key: 'lens', label: ['镜头', 'Lens'] }, { key: 'film', label: ['胶片', 'Film'] }, { key: 'effects', label: ['效果', 'Effects'] }, { key: 'print', label: ['印相', 'Print'] }, { key: 'scan', label: ['扫描', 'Scan'] },
 ];
 
 export const SECTIONS: Record<Tab, Section[]> = {
@@ -75,6 +75,17 @@ export const SECTIONS: Record<Tab, Section[]> = {
       O('inputGamut.algorithm', ['算法', 'Algorithm'], [['xy', same('xy')], ['oklch', same('OKLCH')]], { when: (c) => c.r.inputGamut.active }),
       ...knee('inputGamut.knee', { when: (c) => c.r.inputGamut.active }),
     ] },
+  ],
+  lens: [
+    { id: 'lensblur', title: ['镜头虚化', 'Lens blur'], toggle: 'lens.on', items: ([
+      { kind: 'focus', paths: ['lens.focusX', 'lens.focusY'] },
+      O('lens.model', ['镜头', 'Lens'], [['hc50ii', same('HC 3.5/50 II')], ['hc80', same('HC 2.8/80')], ['hc150', same('HC 3.2/150')]], { wide: true }),
+      S('lens.aperture', ['等效光圈 f/', 'Equivalent aperture f/'], 1.7, 16, 0.1),
+      S('lens.amount', ['虚化强度', 'Blur amount'], 0.2, 6, 0.05, { unit: '×' }),
+      S('lens.lights', ['高光光斑', 'Highlight discs'], 0, 1, 0.01, { level: 1 }),
+      S('lens.vignette', ['镜头暗角', 'Lens vignetting'], 0, 1, 0.01, { level: 1 }),
+    ] as Control[]).map((i) => ({ ...i, when: (c: Ctx) => c.r.lens.on })) },
+    { id: 'lensabout', title: ['镜头虚化', 'Lens blur'], when: (c) => !c.r.lens.on, items: [{ kind: 'note', text: ['打开后，SOLBE 会估计画面的远近，再按哈苏 HC 镜头的专利光学结构重新虚化前景与背景。首次使用需载入约 34 MB 的深度模型，照片仍只在本机处理。', 'SOLBE estimates how far things are, then blurs foreground and background with spots traced through Hasselblad HC lens designs from their patents. First use loads about 34 MB for the depth model. Photos still stay on this device.'] }] },
   ],
   film: [
     { id: 'develop', title: ['曝光与冲洗', 'Exposure & development'], when: film, items: [
@@ -192,6 +203,7 @@ for (const s of Object.values(SECTIONS).flat()) for (const c of s.items) {
   if (c.kind === 'select') LIMITS.set(c.path, (v) => (c.options.some(([o]) => o === v) ? v : undefined));
 }
 LIMITS.set('basic.temperature', (v) => Math.min(12000, Math.max(2000, v)));
+for (const p of ['lens.focusX', 'lens.focusY']) LIMITS.set(p, (v) => (v < 0 ? -1 : Math.min(1, v)));
 LIMITS.set('frame.aspect', (v) => (['original', '1:1', '6:7', '3:4', '2:3', '16:9'].includes(v) ? v : undefined));
 LIMITS.set('frame.rotate', (v) => ([0, 90, 180, 270].includes(v) ? v : undefined));
 LIMITS.set('output.space', (v) => (['sRGB', 'Display P3', 'ProPhoto RGB', 'ITU-R BT.2020', 'ACEScg'].includes(v) ? v : undefined));
