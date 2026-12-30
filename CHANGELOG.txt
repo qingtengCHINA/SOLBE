@@ -1,3 +1,12 @@
+SOLBE Web 1.0.0 — 2026-12-30
+
+Added web/, a browser version of the film engine (TypeScript and WebGL2).
+Photos are processed on the device. Lens blur uses Depth Anything V2 Small
+(Apache 2.0) and spots traced from the HC lens prescriptions in this repository.
+Data: the 28 profiles are copied with whitespace removed, values unchanged;
+catalogue.json adds a shortened density curve per profile, rounded to three
+decimals, for drawings in the interface. Both stay under CC BY-SA 4.0.
+
 SOLBE 1.0.1 — 2026-12-31
 
 Updated the app icon to vermilion (#FF6738) and mint bokeh circles on a navy background, and aligned iOS AccentColor to the same #FF6738 UI accent color.
